@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Mario AR</title>
+  
+  <!-- A-Frame & AR.js -->
+  <script src="https://aframe.io/releases/1.2.0/aframe.min.js"></script>
+  <script src="https://raw.githack.com/AR-js-org/AR.js/master/aframe/build/aframe-ar.js"></script>
+
+  <style>
+    /* สไตล์สำหรับปุ่ม UI ทับบนหน้าจอกล้อง */
+    body {
+      margin: 0;
+      overflow: hidden;
+      font-family: sans-serif;
+    }
+    .ui-container {
+      position: absolute;
+      bottom: 30px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 9999; /* ให้อยู่เหนือ Canvas ของ AR */
+      display: flex;
+      gap: 15px;
+    }
+    .btn {
+      padding: 12px 24px;
+      font-size: 18px;
+      font-weight: bold;
+      color: white;
+      background-color: #E52521; /* สีแดงสไตล์ Mario */
+      border: 3px solid #000;
+      border-radius: 8px;
+      cursor: pointer;
+      box-shadow: 0px 4px 0px #000;
+      transition: transform 0.1s;
+    }
+    .btn:active {
+      transform: translateY(4px);
+      box-shadow: 0px 0px 0px #000;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- UI Buttons -->
+  <div class="ui-container">
+    <button class="btn" id="btn-speed">Speed Up!</button>
+    <button class="btn" id="btn-jump">Jump!</button>
+  </div>
+
+  <!-- โค้ดควบคุมลอจิกของ Mario -->
+  <script>
+    AFRAME.registerComponent('mario-controller', {
+      schema: {
+        normalSpeed: { type: 'number', default: 0.02 },
+        fastSpeed: { type: 'number', default: 0.08 }
+      },
+      init: function () {
+        // กำหนดค่าเริ่มต้น
+        this.speed = this.data.normalSpeed;
+        this.isJumping = false;
+        this.velocityY = 0;
+        this.gravity = -0.005;
+        this.baseY = 0.5; // ตำแหน่ง Y เริ่มต้นบน Marker
+        
+        this.el.object3D.position.y = this.baseY;
+
+        // ผูก Event Listener กับปุ่ม
+        const btnSpeed = document.getElementById('btn-speed');
+        const btnJump = document.getElementById('btn-jump');
+
+        // เพิ่มความเร็ว (เมื่อกดค้าง)
+        btnSpeed.addEventListener('mousedown', () => { this.speed = this.data.fastSpeed; });
+        btnSpeed.addEventListener('mouseup', () => { this.speed = this.data.normalSpeed; });
+        btnSpeed.addEventListener('touchstart', () => { this.speed = this.data.fastSpeed; });
+        btnSpeed.addEventListener('touchend', () => { this.speed = this.data.normalSpeed; });
+
+        // กระโดด
+        const jumpAction = () => {
+          if (!this.isJumping) {
+            this.isJumping = true;
+            this.velocityY = 0.1; // แรงกระโดดเริ่มต้น
+          }
+        };
+        btnJump.addEventListener('mousedown', jumpAction);
+        btnJump.addEventListener('touchstart', jumpAction);
+      },
+      tick: function (time, timeDelta) {
+        // ใช้ timeDelta เพื่อให้ความเร็วคงที่ทุกเฟรมเรต
+        let dt = timeDelta / 16; 
+        let pos = this.el.object3D.position;
+
+        // 1. ลอจิกการวิ่ง (เลื่อนแกน X ซ้ายไปขวา)
+        pos.x += this.speed * dt;
+        if (pos.x > 2.5) { 
+          pos.x = -2.5; // ถ้าวิ่งหลุดจอ ให้วนกลับมาด้านซ้าย
+        }
+
+        // 2. ลอจิกการกระโดด (แกน Y)
+        if (this.isJumping) {
+          pos.y += this.velocityY * dt;
+          this.velocityY += this.gravity * dt; // หักล้างด้วยแรงโน้มถ่วง
+
+          // เมื่อตกถึงพื้น
+          if (pos.y <= this.baseY) {
+            pos.y = this.baseY;
+            this.isJumping = false;
+            this.velocityY = 0;
+          }
+        }
+      }
+    });
+  </script>
+
+  <!-- AR Scene -->
+  <a-scene embedded arjs="sourceType: webcam; debugUIEnabled: false;" vr-mode-ui="enabled: false">
+    
+    <!-- เมื่อเจอมาร์คเกอร์ Hiro -->
+    <a-marker preset="hiro">
+      <!-- 
+        เรียกใช้ไฟล์ MPSS_Mario.webp
+      -->
+      <a-image 
+        src="MPSS_Mario.webp" 
+        position="0 0.5 0" 
+        rotation="-90 0 0" 
+        scale="2 2 2" 
+        mario-controller>
+      </a-image>
+    </a-marker>
+
+    <!-- กล้อง -->
+    <a-entity camera></a-entity>
+    
+  </a-scene>
+
+</body>
+</html>
